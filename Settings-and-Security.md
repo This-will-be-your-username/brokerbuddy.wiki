@@ -18,14 +18,14 @@ All configuration is done in the web interface under **Settings**. There are no 
 
 ## Password
 
-With **no password**, the app answers only on this computer: it refuses requests whose Host header is not local, which also blocks DNS-rebinding attacks from other websites.
+With **no password**, the app answers only on your local network, so a headless install can be set up from another device. It refuses requests from public internet addresses, and requests whose Host header is not an IP address, `localhost` or a local-only name (a single-label name, or one ending in `.local`, `.lan`, `.home.arpa` or `.internal`), which also blocks DNS-rebinding attacks from other websites. Anyone on your network can open it until you set a password, so set one first.
 
 With a password (8 or more characters):
 
 - Passwords are stored as bcrypt hashes.
 - Sign-in is rate limited per client address.
 - Sessions use a cookie that is HTTP-only and secure.
-- Anything beyond this computer (an internet or network address) **requires** a password.
+- The extra listeners under Access and HTTPS (internet or your own certificate) **require** a password.
 
 ## Access and HTTPS
 
@@ -50,6 +50,11 @@ Secrets in the database (Plaid secret, bank access tokens, the private key of an
 ## Backups
 
 Copy `brokerbuddy.db` and `brokerbuddy.db.key` while the app is stopped, or use SQLite's backup tooling. To move to another computer, copy both files and start the app with `-db` pointing at the copy.
+
+You can also use **Settings → Backup & migration**: **Export database** saves everything (key included) as one file, and **Import a backup** on the other install replaces all of its data with that file. The import form has a **Migrate the Telegram bot from the backup** option. A bot can only run on one install at a time, so:
+
+- leave it ticked when moving to the new computer, then stop the old install (or switch its bot off);
+- untick it to keep the importing install's own Telegram settings (or none), for example when the old install keeps running with the bot.
 
 ## Removing everything
 
