@@ -11,7 +11,8 @@ All configuration is done in the web interface under **Settings**. There are no 
 | Banks | Optional Plaid keys, connected and imported accounts, credit card flags |
 | Categorisation | Your rules, repayments from other people, merchant lookups, reprocessing |
 | Demo data | Load or remove the [demo data](Demo-Data) |
-| Telegram | Optional bot that asks about one uncategorised transaction a day, see [Telegram bot](#telegram-bot) |
+| Telegram | Optional bot that asks about one transaction a day that needs review, see [Telegram bot](#telegram-bot) |
+| AI | Optional LLM the Telegram bot can ask for a category, see [AI](#ai-llm) |
 | Password | Set or remove the password |
 | Access & HTTPS | Who can reach the app and over what certificate |
 | Your data | Where the database and key file are, how to back up |
@@ -72,10 +73,31 @@ An optional bot lets you categorise from your phone, from anywhere, without expo
 
 **What it does**
 
-Each day, at the chosen hour (the computer's local time), the bot picks one uncategorised merchant: whichever stands out most by total value or by how often it appears. It skips merchants it asked about in the last 30 days. It searches for suggestions (your own history and rules, plus a Wikipedia search of the cleaned merchant name) and messages the recipient a numbered list with buttons.
+Each day, at the chosen hour (the computer's local time), the bot picks one merchant with transactions that need review: no category, or a low-confidence guess (under 50%, the same set as the review filter on the Transactions page). Merchants with a transaction dated in the last 30 days come first, then whichever stands out most by total value or by how often it appears. It skips merchants it asked about in the last 30 days, unless you didn't skip the question and a newer transaction has arrived. If there is nothing to ask at the chosen hour, it asks later that day when something turns up. It searches for suggestions (your own history and rules, plus a Wikipedia search of the cleaned merchant name, or, if AI is set up, the AI's guess instead) and messages the recipient a numbered list with buttons. For a low-confidence guess the message shows the current category, which you can keep or change.
 
-Reply with a number, a category name (a part is enough, such as `dining`) or `skip`. The transaction is confirmed with that category, and the other uncategorised transactions from the same merchant follow. 
+Reply with a number, a category name (a part is enough, such as `dining`) or `skip`. The transaction is confirmed with that category, and the merchant's other transactions that need review follow. 
 
-Reply `more` (or tap **More categories**) to see every category and pick one. Commands: `/next` asks about another one now, `/status` shows how many transactions still need a category, `/skip` and `/help`. **Ask me about one now** in Settings does the same as `/next`.
+Reply `more` (or tap **More categories**) to see every category and pick one. Commands: `/next` asks about another one now, `/status` shows how many transactions need review, `/skip` and `/help`. **Ask me about one now** in Settings does the same as `/next`.
 
 **Security**: the bot only answers the configured chat. Anyone else who messages it is ignored (apart from `/start`, which tells them their own chat ID). The token is stored encrypted. Telegram sees the question and your replies, including the description and amount, so use a private chat that only you can read. See [Privacy](Privacy).
+
+## AI (LLM)
+
+Optionally connect a large language model in **Settings → AI**. The Telegram bot then asks the model about each question's transaction straight away, instead of the Wikipedia search, and offers only its guess (with a **Use …** button), in place of the usual list of suggestions, along with its reasoning. If the model fails, the bot falls back to Wikipedia and shows an **Ask AI** button to try again (you can also reply `ai`, or send `/ai`, any time). The model is given the transaction and your list of categories and answers with the most likely category, how sure it is and a few sentences on why: what it thinks the merchant is, which clues point there, and what makes it less than certain. You get a **Use …** button for its answer, plus **More categories** and **Skip**: the AI never categorises anything by itself.
+
+- **Anthropic (Claude)**: paste an API key. The model defaults to `claude-opus-5-5`; enter another model ID to change it.
+- **OpenAI-compatible**: OpenAI, OpenRouter, or a local model. Enter the model name and, for anything other than OpenAI, the API address, such as `http://localhost:11434/v1` for Ollama or `http://localhost:1234/v1` for LM Studio. Local servers usually need no key.
+
+### Web search
+
+Banks often shorten merchant names, and a model may not know a local business. Turn on **Web search** and the AI gets to check the web first:
+
+- **Brave Search API** or **Tavily**: paste that service's API key (both have free tiers). Before asking the model, BrokerBuddy searches for the cleaned merchant name (for example `blue door Australia`) and adds the top five results to the question.
+- **SearXNG (self-hosted)**: the same, using your own SearXNG instance. Enter its address, such as `http://localhost:8888`, and enable the `json` format under `search.formats` in SearXNG's `settings.yml`.
+- **Anthropic web search** (Claude only): Claude searches the web itself when it doesn't recognise the merchant, up to three searches per question. Anthropic charges for each search on top of the model's tokens.
+
+If a search fails, the AI still answers without it and the Telegram reply says so. When the web was used, the reply says which search and how many results. The test question on saving also runs the search, so a bad key or address shows up straight away.
+
+Saving with **Send a test question** ticked asks the model about a sample transaction so a wrong key, address or model shows up straight away. The API keys are stored encrypted.
+
+**Privacy**: whenever the bot asks you about a transaction (or you press Ask AI), the provider receives that transaction's description, merchant, date and amount, plus your category names. A model running on your own network keeps all of that at home. Brave, Tavily and SearXNG receive only the cleaned merchant name, never the amount, date or full description. With Anthropic web search, Claude writes the search queries and is told to search for the business name only. See [Privacy](Privacy).
